@@ -73,6 +73,7 @@ function extractUserMessageText(content: string | Array<{ type: string; text?: s
  */
 export class AgentSessionRuntime {
 	private rebindSession?: (session: AgentSession) => Promise<void>;
+	private readonly sessionChangeListeners = new Set<(session: AgentSession) => void>();
 	private beforeSessionInvalidate?: () => void;
 	private _session: AgentSession;
 	private _services: AgentSessionServices;
@@ -116,6 +117,11 @@ export class AgentSessionRuntime {
 
 	setRebindSession(rebindSession?: (session: AgentSession) => Promise<void>): void {
 		this.rebindSession = rebindSession;
+	}
+
+	subscribeSessionChange(listener: (session: AgentSession) => void): () => void {
+		this.sessionChangeListeners.add(listener);
+		return () => this.sessionChangeListeners.delete(listener);
 	}
 
 	/**
@@ -185,6 +191,7 @@ export class AgentSessionRuntime {
 		if (this.rebindSession) {
 			await this.rebindSession(this.session);
 		}
+		for (const listener of this.sessionChangeListeners) listener(this.session);
 		if (withSession) {
 			await withSession(this.session.createReplacedSessionContext());
 		}
